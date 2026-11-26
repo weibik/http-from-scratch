@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn query_empty_string() {
         let q = parse_query("");
-        assert_eq!(q, vec![]);
+        assert!(q.is_empty());
     }
 
     #[test]
