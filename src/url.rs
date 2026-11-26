@@ -23,6 +23,32 @@ fn parse_query(text: &str) -> Vec<(String, String)> {
     result
 }
 
+fn percent_decode(text: &str) -> Result<String, String> {
+    let bytes = text.as_bytes();
+    let mut out: Vec<u8> = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            if i + 2 >= bytes.len() {
+                return Err("truncated escape".to_string());
+            }
+            let high = (bytes[i + 1] as char)
+                .to_digit(16)
+                .ok_or("invalid hex".to_string())?;
+            let low = (bytes[i + 2] as char)
+                .to_digit(16)
+                .ok_or("invalid hex".to_string())?;
+            let byte = (high * 16 + low) as u8;
+            out.push(byte);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).map_err(|_| "invalid utf-8".to_string())
+}
+
 pub fn parse_url(input: &str) -> Result<Url, String> {
     let (scheme, rest) = input
         .split_once("://")
@@ -162,5 +188,37 @@ mod tests {
                 ("page".to_string(), "2".to_string())
             ]
         );
+    }
+
+    #[test]
+    fn percent_decode_a_b() {
+        assert_eq!(percent_decode("a%2Fb"), Ok("a/b".to_string()));
+    }
+
+    #[test]
+    fn percent_decode_c5_9b() {
+        assert_eq!(percent_decode("%C5%9B"), Ok("ś".to_string()));
+    }
+
+    #[test]
+    fn percent_decode_hello() {
+        assert_eq!(percent_decode("hello"), Ok("hello".to_string()));
+    }
+
+    #[test]
+    fn percent_decode_percent() {
+        let res = percent_decode("%");
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn percent_decode_percent_z_z() {
+        let res = percent_decode("%ZZ");
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn percent_decode_multibyte_after_percent() {
+        assert!(percent_decode("%aé").is_err());
     }
 }
