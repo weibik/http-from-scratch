@@ -7,9 +7,9 @@ pub struct Url {
     pub query: Vec<(String, String)>,
 }
 
-fn parse_query(text: &str) -> Vec<(String, String)> {
+fn parse_query(text: &str) -> Result<Vec<(String, String)>, String> {
     if text.is_empty() {
-        return vec![];
+        return Ok(vec![]);
     }
     let mut result = Vec::new();
 
@@ -18,9 +18,11 @@ fn parse_query(text: &str) -> Vec<(String, String)> {
             Some((k, v)) => (k, v),
             None => (piece, ""),
         };
-        result.push((key.to_string(), value.to_string()));
+        let key = percent_decode(key)?;
+        let value = percent_decode(value)?;
+        result.push((key, value));
     }
-    result
+    Ok(result)
 }
 
 fn percent_decode(text: &str) -> Result<String, String> {
@@ -77,12 +79,14 @@ pub fn parse_url(input: &str) -> Result<Url, String> {
         },
     };
 
+    let query = parse_query(query_text)?;
+
     let u = Url {
         scheme: scheme.to_string(),
         host: host.to_string(),
         port,
         path: path.to_string(),
-        query: parse_query(query_text),
+        query,
     };
     Ok(u)
 }
@@ -155,7 +159,7 @@ mod tests {
 
     #[test]
     fn query_two_pairs() {
-        let q = parse_query("a=1&b=2");
+        let q = parse_query("a=1&b=2").unwrap();
         assert_eq!(
             q,
             vec![
@@ -167,14 +171,20 @@ mod tests {
 
     #[test]
     fn query_empty_string() {
-        let q = parse_query("");
+        let q = parse_query("").unwrap();
         assert!(q.is_empty());
     }
 
     #[test]
     fn query_string_without_question_mark() {
-        let q = parse_query("debug");
+        let q = parse_query("debug").unwrap();
         assert_eq!(q, vec![("debug".to_string(), "".to_string())]);
+    }
+
+    #[test]
+    fn query_string_with_encoding() {
+        let q = parse_query("q=cats%26dogs").unwrap();
+        assert_eq!(q, vec![("q".to_string(), "cats&dogs".to_string())]);
     }
 
     #[test]
@@ -188,6 +198,12 @@ mod tests {
                 ("page".to_string(), "2".to_string())
             ]
         );
+    }
+
+    #[test]
+    fn parse_url_with_invalid_query() {
+        let res = parse_url("http://example.com/?q=%ZZ");
+        assert_eq!(res, Err("invalid hex".to_string()));
     }
 
     #[test]
