@@ -70,6 +70,11 @@ pub fn parse_url(input: &str) -> Result<Url, String> {
         Some((h, p)) => (h, Some(p)),
         None => (host, None),
     };
+
+    if host.is_empty() {
+        return Err("missing host".to_string());
+    }
+
     let port: u16 = match port_text {
         Some(p) => p.parse::<u16>().map_err(|_| "invalid port".to_string())?,
         None => match scheme {
@@ -254,5 +259,41 @@ mod tests {
 
         let content = url.query.iter().find(|p| p.0 == "utm_content").unwrap();
         assert_eq!(content.1, "/listing?string=%C5%9Bmieszne%20kapcie%20koty");
+    }
+
+    #[test]
+    fn empty_input_is_err() {
+        assert_eq!(parse_url(""), Err("missing scheme".to_string()));
+    }
+
+    #[test]
+    fn empty_host_is_err() {
+        assert_eq!(parse_url("http://"), Err("missing host".to_string()));
+    }
+    #[test]
+    fn empty_host_with_port_is_err() {
+        assert_eq!(parse_url("http://:80"), Err("missing host".to_string()));
+    }
+    #[test]
+    fn too_big_host_is_err() {
+        assert_eq!(
+            parse_url("http://host:99999"),
+            Err("invalid port".to_string())
+        );
+    }
+
+    #[test]
+    fn empty_query_is_ok() {
+        let url = parse_url("http://host?").unwrap();
+        assert_eq!(url.host, "host");
+        assert!(url.query.is_empty());
+    }
+
+    #[test]
+    fn lone_percent_in_query_is_err() {
+        assert_eq!(
+            parse_url("http://host/path?q=%"),
+            Err("truncated escape".to_string())
+        );
     }
 }
