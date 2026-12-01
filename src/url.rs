@@ -237,4 +237,22 @@ mod tests {
     fn percent_decode_multibyte_after_percent() {
         assert!(percent_decode("%aé").is_err());
     }
+
+    #[test]
+    fn allegro_url_basic() {
+        let input = "https://allegro.pl/produkt/kapcie-krowa-smieszne-cieple-miekkie-pluszowe-wsuwane-pelne-czarne-biale-38-9e03a321-cc0f-41d7-a52f-61bc8f15f03f?offerId=18946687062&utm_source=google&utm_medium=product-carousel&utm_campaign=product-listing&utm_content=%2Flisting%3Fstring%3D%25C5%259Bmieszne%2520kapcie%2520koty";
+        let url = parse_url(input).unwrap();
+
+        assert_eq!(url.scheme, "https");
+        assert_eq!(url.host, "allegro.pl");
+        assert_eq!(url.port, 443);
+        assert!(url.path.starts_with("/produkt/kapcie-krowa"));
+        assert_eq!(url.query.len(), 5);
+
+        let offer = url.query.iter().find(|p| p.0 == "offerId").unwrap();
+        assert_eq!(offer.1, "18946687062");
+
+        let content = url.query.iter().find(|p| p.0 == "utm_content").unwrap();
+        assert_eq!(content.1, "/listing?string=%C5%9Bmieszne%20kapcie%20koty");
+    }
 }
