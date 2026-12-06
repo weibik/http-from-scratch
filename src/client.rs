@@ -1,13 +1,19 @@
 use crate::url::parse_url;
+use std::io::Write;
 use std::net::TcpStream;
 
 pub fn get(url: &str) -> Result<Vec<u8>, String> {
-    // 1. parse the url with `?`
     let parsed = parse_url(url)?;
-    // 2. connect with TcpStream::connect((host, port)), map the error to a String, `?
-    TcpStream::connect((parsed.host.as_str(), parsed.port)).map_err(|e| e.to_string())?;
-    // 3. println!("connected");
+    let mut stream =
+        TcpStream::connect((parsed.host.as_str(), parsed.port)).map_err(|e| e.to_string())?;
     println!("connected");
-    // 4. return Ok(Vec::new())
+    let request = format!(
+        "GET {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
+        parsed.path.as_str(),
+        parsed.host
+    );
+    stream
+        .write_all(request.as_bytes())
+        .map_err(|e| e.to_string())?;
     Ok(Vec::new())
 }
