@@ -1,10 +1,9 @@
-use crate::url::parse_url;
-
+mod client;
 mod url;
 
 fn main() {
-    match parse_url("http://example.com") {
-        Ok(url) => println!("{:?}", url),
+    match client::get("http://localhost:9") {
+        Ok(bytes) => println!("{:?}", bytes.len()),
         Err(e) => println!("err: {}", e),
-    };
+    }
 }
