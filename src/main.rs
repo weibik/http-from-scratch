@@ -3,7 +3,7 @@ mod url;
 
 fn main() {
     match client::get("http://example.com") {
-        Ok(bytes) => println!("{:?}", bytes.len()),
+        Ok(bytes) => println!("{}", String::from_utf8_lossy(&bytes)),
         Err(e) => println!("err: {}", e),
     }
 }
