@@ -30,6 +30,21 @@ pub fn parse_status_line(line: &str) -> Result<u16, String> {
     Ok(code)
 }
 
+pub fn parse_response(data: &[u8]) -> Result<Response, String> {
+    let index = find_header_end(data).ok_or("could not find response index")?;
+    let head = &data[..index];
+    let body = &data[index + 4..];
+    let head = std::str::from_utf8(head).map_err(|e| e.to_string())?;
+    let (status_line, header_text) = head.split_once("\r\n").unwrap_or((head, ""));
+    let status = parse_status_line(status_line)?;
+    let headers = parse_headers(header_text)?;
+    Ok(Response {
+        status,
+        headers,
+        body: body.to_vec(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,7 +98,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_headers_with__more_colons() {
+    fn test_parse_headers_with_more_colons() {
         let text = "Host: example.com:80";
         assert_eq!(
             parse_headers(text),
@@ -94,5 +109,40 @@ mod tests {
     #[test]
     fn test_parse_empty_headers() {
         assert_eq!(parse_headers(""), Ok(vec![]));
+    }
+
+    #[test]
+    fn test_parse_valid_response() {
+        let text = b"HTTP/1.1 200 OK\r\nA: b\r\n\r\nhello";
+        assert_eq!(
+            parse_response(text),
+            Ok(Response {
+                status: 200,
+                headers: vec![("A".to_string(), "b".to_string())],
+                body: b"hello".to_vec(),
+            })
+        );
+    }
+
+    #[test]
+    fn test_parse_response_with_status_only() {
+        let text = b"HTTP/1.1 200 OK\r\n\r\n";
+        let response = parse_response(text).unwrap();
+        assert_eq!(response.status, 200);
+        assert!(response.headers.is_empty());
+        assert!(response.body.is_empty());
+    }
+
+    #[test]
+    fn test_parse_response_without_blank_line() {
+        let text = b"HTTP/1.1 200 OK\r\nA: b\r\n";
+        assert!(parse_response(text).is_err());
+    }
+
+    #[test]
+    fn test_parse_response_with_binary_body() {
+        let text = b"HTTP/1.1 200 OK\r\n\r\n\xFF\x00\xFE";
+        let response = parse_response(text).unwrap();
+        assert_eq!(response.body, vec![0xFF, 0x00, 0xFE]);
     }
 }
