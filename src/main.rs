@@ -1,4 +1,5 @@
 mod client;
+mod parser;
 mod url;
 
 fn main() {
