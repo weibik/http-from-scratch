@@ -98,8 +98,6 @@ pub fn parse_url(input: &str) -> Result<Url, String> {
 
 #[cfg(test)]
 mod tests {
-    use crate::parser::parse_response;
-
     use super::*;
 
     #[test]

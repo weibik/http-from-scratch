@@ -70,6 +70,39 @@ pub fn parse_chunk_size(line: &str) -> Result<usize, String> {
     usize::from_str_radix(line, 16).map_err(|e| e.to_string())
 }
 
+pub fn find_crlf(data: &[u8]) -> Option<usize> {
+    let end: &[u8] = b"\r\n";
+    data.windows(2).position(|w| w == end)
+}
+
+pub fn decode_chunked(data: &[u8]) -> Result<Vec<u8>, String> {
+    let mut pos = 0;
+    let mut out: Vec<u8> = Vec::new();
+
+    loop {
+        let rest = &data[pos..];
+        let index = find_crlf(rest).ok_or("\r\n missing".to_string())?;
+        let size_line = &rest[..index];
+        let size_text = std::str::from_utf8(size_line).map_err(|e| e.to_string())?;
+        let size = parse_chunk_size(size_text)?;
+        if size == 0 {
+            return Ok(out);
+        }
+
+        let data_start = pos + index + 2;
+        let remaining = data.len() - data_start;
+        if remaining < size.saturating_add(2) {
+            return Err("truncated chunk".to_string());
+        }
+        let data_end = data_start + size;
+        if data_end + 2 > data.len() {
+            return Err("truncated chunk".to_string());
+        }
+        out.extend_from_slice(&data[data_start..data_end]);
+        pos = data_end + 2;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -256,4 +289,62 @@ mod tests {
     //     let text = " 241";
     //     assert_eq!(parse_chunk_size(text), Ok(577));
     // }
+
+    #[test]
+    fn test_find_crlf() {
+        let text = b"241\r\nabc";
+        assert_eq!(find_crlf(text), Some(3));
+    }
+
+    #[test]
+    fn test_find_crlf_none() {
+        let text = b"abc";
+        assert_eq!(find_crlf(text), None);
+    }
+
+    #[test]
+    fn test_decode_chunked_zero_chunk() {
+        assert_eq!(decode_chunked(b"0\r\n\r\n"), Ok(vec![]));
+    }
+
+    #[test]
+    fn test_decode_chunked_bad_hex() {
+        assert!(decode_chunked(b"zz\r\n").is_err());
+    }
+
+    #[test]
+    fn test_decode_chunked_no_crlf() {
+        assert!(decode_chunked(b"5").is_err());
+    }
+
+    #[test]
+    fn test_decode_chunked_one_chunk() {
+        assert_eq!(
+            decode_chunked(b"5\r\nhello\r\n0\r\n\r\n"),
+            Ok(b"hello".to_vec())
+        );
+    }
+
+    #[test]
+    fn test_decode_chunked_truncated_chunk() {
+        assert!(decode_chunked(b"5\r\nhel").is_err());
+    }
+
+    #[test]
+    fn test_decode_chunked_huge_size() {
+        assert!(decode_chunked(b"ffffffffffffffff\r\n").is_err());
+    }
+
+    #[test]
+    fn test_decode_chunked_two_chunks() {
+        assert_eq!(
+            decode_chunked(b"3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n"),
+            Ok(b"abcde".to_vec())
+        );
+    }
+
+    #[test]
+    fn test_decode_chunked_no_final_chunk() {
+        assert!(decode_chunked(b"5\r\nhello\r\n").is_err());
+    }
 }
