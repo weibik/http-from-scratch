@@ -214,4 +214,12 @@ mod tests {
         let response = parse_response(text).unwrap();
         assert_eq!(response.body, b"hello".to_vec());
     }
+
+    #[test]
+    fn test_full_example() {
+        let bytes = std::fs::read("samples/example_com.txt").unwrap();
+        let result = parse_response(&bytes).unwrap();
+        assert_eq!(result.status, 200);
+        assert!(result.body.starts_with(b"241\r\n"));
+    }
 }
