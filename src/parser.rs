@@ -38,20 +38,28 @@ pub fn parse_response(data: &[u8]) -> Result<Response, String> {
     let (status_line, header_text) = head.split_once("\r\n").unwrap_or((head, ""));
     let status = parse_status_line(status_line)?;
     let headers = parse_headers(header_text)?;
-    let body = match find_header(&headers, "Content-Length") {
-        Some(value) => {
-            let n = value.parse::<usize>().map_err(|e| e.to_string())?;
-            if body.len() < n {
-                return Err("body is truncated".to_string());
+
+    let is_chunked = find_header(&headers, "Transfer-Encoding")
+        .is_some_and(|v| v.eq_ignore_ascii_case("chunked"));
+
+    let body: Vec<u8> = if is_chunked {
+        decode_chunked(body)?
+    } else {
+        match find_header(&headers, "Content-Length") {
+            Some(value) => {
+                let n = value.parse::<usize>().map_err(|e| e.to_string())?;
+                if body.len() < n {
+                    return Err("body is truncated".to_string());
+                }
+                body[..n].to_vec()
             }
-            &body[..n]
+            None => body.to_vec(),
         }
-        None => body,
     };
     Ok(Response {
         status,
         headers,
-        body: body.to_vec(),
+        body,
     })
 }
 
@@ -95,9 +103,6 @@ pub fn decode_chunked(data: &[u8]) -> Result<Vec<u8>, String> {
             return Err("truncated chunk".to_string());
         }
         let data_end = data_start + size;
-        if data_end + 2 > data.len() {
-            return Err("truncated chunk".to_string());
-        }
         out.extend_from_slice(&data[data_start..data_end]);
         pos = data_end + 2;
     }
@@ -253,14 +258,6 @@ mod tests {
     }
 
     #[test]
-    fn test_full_example() {
-        let bytes = std::fs::read("samples/example_com.txt").unwrap();
-        let result = parse_response(&bytes).unwrap();
-        assert_eq!(result.status, 200);
-        assert!(result.body.starts_with(b"241\r\n"));
-    }
-
-    #[test]
     fn test_parse_chunk_size_with_only_nums() {
         let text = "241";
         assert_eq!(parse_chunk_size(text), Ok(577));
@@ -346,5 +343,28 @@ mod tests {
     #[test]
     fn test_decode_chunked_no_final_chunk() {
         assert!(decode_chunked(b"5\r\nhello\r\n").is_err());
+    }
+
+    #[test]
+    fn test_full_example() {
+        let bytes = std::fs::read("samples/example_com.txt").unwrap();
+        let result = parse_response(&bytes).unwrap();
+        assert_eq!(result.status, 200);
+        assert!(!result.body.starts_with(b"241"));
+        assert!(result.body.starts_with(b"<!doctype html>"));
+        assert_eq!(result.body.len(), 577);
+    }
+
+    #[test]
+    fn test_parse_chunked_response() {
+        let text = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n";
+        let response = parse_response(text).unwrap();
+        assert_eq!(response.body, b"hello".to_vec());
+    }
+
+    #[test]
+    fn test_parse_chunked_response_truncated() {
+        let text = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n";
+        assert!(parse_response(text).is_err());
     }
 }
