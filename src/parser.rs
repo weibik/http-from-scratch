@@ -38,6 +38,16 @@ pub fn parse_response(data: &[u8]) -> Result<Response, String> {
     let (status_line, header_text) = head.split_once("\r\n").unwrap_or((head, ""));
     let status = parse_status_line(status_line)?;
     let headers = parse_headers(header_text)?;
+    let body = match find_header(&headers, "Content-Length") {
+        Some(value) => {
+            let n = value.parse::<usize>().map_err(|e| e.to_string())?;
+            if body.len() < n {
+                return Err("body is truncated".to_string());
+            }
+            &body[..n]
+        }
+        None => body,
+    };
     Ok(Response {
         status,
         headers,
@@ -170,5 +180,38 @@ mod tests {
     fn test_find_header_missing() {
         let headers = vec![("Content-Type".to_string(), "text/html".to_string())];
         assert_eq!(find_header(&headers, "Host"), None);
+    }
+
+    #[test]
+    fn test_parse_proper_body() {
+        let text = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello";
+        let response = parse_response(text).unwrap();
+        assert_eq!(response.body, b"hello".to_vec());
+    }
+
+    #[test]
+    fn test_parse_truncated_body() {
+        let text = b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nhello";
+        assert!(parse_response(text).is_err());
+    }
+
+    #[test]
+    fn test_parse_longer_body() {
+        let text = b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nhello";
+        let response = parse_response(text).unwrap();
+        assert_eq!(response.body, b"hel".to_vec());
+    }
+
+    #[test]
+    fn test_parse_invalid_content_length() {
+        let text = b"HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\nhello";
+        assert!(parse_response(text).is_err());
+    }
+
+    #[test]
+    fn test_parse_body_without_content_length() {
+        let text = b"HTTP/1.1 200 OK\r\n\r\nhello";
+        let response = parse_response(text).unwrap();
+        assert_eq!(response.body, b"hello".to_vec());
     }
 }
