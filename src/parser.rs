@@ -45,6 +45,17 @@ pub fn parse_response(data: &[u8]) -> Result<Response, String> {
     })
 }
 
+// signature has two & inputs and one & output. Rust doesn't know which input the output borrows from.
+// fix: 'a means: "the returned &str lives as long as headers". It does not depend on name
+pub fn find_header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    for pair in headers.iter() {
+        if pair.0.eq_ignore_ascii_case(name) {
+            return Some(pair.1.as_str());
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,5 +155,20 @@ mod tests {
         let text = b"HTTP/1.1 200 OK\r\n\r\n\xFF\x00\xFE";
         let response = parse_response(text).unwrap();
         assert_eq!(response.body, vec![0xFF, 0x00, 0xFE]);
+    }
+
+    #[test]
+    fn test_find_header_ignores_case() {
+        let headers = vec![
+            ("Content-Type".to_string(), "text/html".to_string()),
+            ("content-length".to_string(), "5".to_string()),
+        ];
+        assert_eq!(find_header(&headers, "Content-Length"), Some("5"));
+    }
+
+    #[test]
+    fn test_find_header_missing() {
+        let headers = vec![("Content-Type".to_string(), "text/html".to_string())];
+        assert_eq!(find_header(&headers, "Host"), None);
     }
 }
