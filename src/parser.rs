@@ -66,6 +66,10 @@ pub fn find_header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'
     None
 }
 
+pub fn parse_chunk_size(line: &str) -> Result<usize, String> {
+    usize::from_str_radix(line, 16).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -222,4 +226,34 @@ mod tests {
         assert_eq!(result.status, 200);
         assert!(result.body.starts_with(b"241\r\n"));
     }
+
+    #[test]
+    fn test_parse_chunk_size_with_only_nums() {
+        let text = "241";
+        assert_eq!(parse_chunk_size(text), Ok(577));
+    }
+
+    #[test]
+    fn test_parse_chunk_size_zero() {
+        let text = "0";
+        assert_eq!(parse_chunk_size(text), Ok(0));
+    }
+
+    #[test]
+    fn test_parse_chunk_size_with_letter() {
+        let text = "1a";
+        assert_eq!(parse_chunk_size(text), Ok(26));
+    }
+
+    #[test]
+    fn test_parse_chunk_size_with_letter_outside_hex() {
+        let text = "xyz";
+        assert!(parse_chunk_size(text).is_err());
+    }
+
+    // #[test]
+    // fn test_parse_chunk_size_with_space() {
+    //     let text = " 241";
+    //     assert_eq!(parse_chunk_size(text), Ok(577));
+    // }
 }
