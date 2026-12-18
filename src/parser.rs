@@ -5,6 +5,27 @@ pub struct Response {
     pub body: Vec<u8>,
 }
 
+#[derive(Debug, PartialEq)]
+pub struct Request {
+    method: String,
+    path: String,
+    version: String,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+}
+
+pub fn parse_request_line(line: &str) -> Result<(String, String, String), String> {
+    let parts: Vec<&str> = line.split(' ').collect();
+    if parts.len() != 3 {
+        return Err("issue with parsing request line".to_string());
+    }
+    Ok((
+        parts[0].to_string(),
+        parts[1].to_string(),
+        parts[2].to_string(),
+    ))
+}
+
 pub fn find_header_end(data: &[u8]) -> Option<usize> {
     let end: &[u8] = b"\r\n\r\n";
     data.windows(4).position(|w| w == end)
@@ -366,5 +387,18 @@ mod tests {
     fn test_parse_chunked_response_truncated() {
         let text = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n";
         assert!(parse_response(text).is_err());
+    }
+
+    #[test]
+    fn parse_request_line_valid() {
+        assert_eq!(
+            parse_request_line("GET / HTTP/1.1"),
+            Ok(("GET".to_string(), "/".to_string(), "HTTP/1.1".to_string()))
+        );
+    }
+
+    #[test]
+    fn parse_request_line_missing_version() {
+        assert!(parse_request_line("GET /").is_err());
     }
 }
