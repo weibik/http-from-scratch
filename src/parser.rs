@@ -7,11 +7,11 @@ pub struct Response {
 
 #[derive(Debug, PartialEq)]
 pub struct Request {
-    method: String,
-    path: String,
-    version: String,
-    headers: Vec<(String, String)>,
-    body: Vec<u8>,
+    pub method: String,
+    pub path: String,
+    pub version: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
 }
 
 pub fn parse_request_line(line: &str) -> Result<(String, String, String), String> {
@@ -24,6 +24,20 @@ pub fn parse_request_line(line: &str) -> Result<(String, String, String), String
         parts[1].to_string(),
         parts[2].to_string(),
     ))
+}
+
+pub fn parse_request(data: &[u8]) -> Result<Request, String> {
+    let text = std::str::from_utf8(data).map_err(|e| e.to_string())?;
+    let (request_line, header_text) = text.split_once("\r\n").ok_or("invalid text".to_string())?;
+    let (method, path, version) = parse_request_line(request_line)?;
+    let headers = parse_headers(header_text)?;
+    Ok(Request {
+        method,
+        path,
+        version,
+        headers,
+        body: Vec::new(),
+    })
 }
 
 pub fn find_header_end(data: &[u8]) -> Option<usize> {
@@ -400,5 +414,38 @@ mod tests {
     #[test]
     fn parse_request_line_missing_version() {
         assert!(parse_request_line("GET /").is_err());
+    }
+
+    #[test]
+    fn parse_request_valid() {
+        let result = parse_request(b"GET / HTTP/1.1\r\nHost: localhost:3000");
+        assert_eq!(
+            result,
+            Ok(Request {
+                method: "GET".to_string(),
+                path: "/".to_string(),
+                version: "HTTP/1.1".to_string(),
+                headers: vec![("Host".to_string(), "localhost:3000".to_string())],
+                body: Vec::new(),
+            })
+        );
+    }
+
+    #[test]
+    fn parse_request_two_headers() {
+        let result = parse_request(b"POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 5").unwrap();
+        assert_eq!(result.method, "POST");
+        assert_eq!(result.path, "/x");
+        assert_eq!(result.headers.len(), 2);
+    }
+
+    #[test]
+    fn parse_request_no_crlf() {
+        assert!(parse_request(b"GET / HTTP/1.1").is_err());
+    }
+
+    #[test]
+    fn parse_request_bad_request_line() {
+        assert!(parse_request(b"GET /\r\nHost: a").is_err());
     }
 }
