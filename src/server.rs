@@ -1,4 +1,4 @@
-use crate::parser::find_header_end;
+use crate::parser::{find_header_end, parse_request};
 use std::io::Read;
 use std::net::TcpListener;
 
@@ -22,7 +22,7 @@ pub fn run() -> Result<(), String> {
             return Err("data bigger than expected value".to_string());
         }
     };
-    let text = String::from_utf8_lossy(&data[..pos]);
-    println!("bytes: {text:?}");
+    let request = parse_request(&data[..pos])?;
+    println!("{request:?}");
     Ok(())
 }
