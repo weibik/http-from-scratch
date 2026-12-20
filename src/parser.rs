@@ -31,12 +31,15 @@ pub fn parse_request(data: &[u8]) -> Result<Request, String> {
     let (request_line, header_text) = text.split_once("\r\n").ok_or("invalid text".to_string())?;
     let (method, path, version) = parse_request_line(request_line)?;
     let headers = parse_headers(header_text)?;
+    let body = Vec::new();
+    // let body_index = pos + 4
+
     Ok(Request {
         method,
         path,
         version,
         headers,
-        body: Vec::new(),
+        body,
     })
 }
 

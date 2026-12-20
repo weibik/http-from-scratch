@@ -1,4 +1,4 @@
-use crate::parser::{find_header_end, parse_request};
+use crate::parser::{find_header, find_header_end, parse_request};
 use std::io::Read;
 use std::net::TcpListener;
 
@@ -23,6 +23,15 @@ pub fn run() -> Result<(), String> {
         }
     };
     let request = parse_request(&data[..pos])?;
+    let content_length = find_header(&request.headers, "Content-Length");
+    let length: usize = match content_length {
+        Some(value) => value.parse::<usize>().map_err(|e| e.to_string())?,
+        None => 0,
+    };
+    if length > 1_000_000 {
+        return Err("size too big".to_string());
+    }
     println!("{request:?}");
+    println!("length: {length}");
     Ok(())
 }
