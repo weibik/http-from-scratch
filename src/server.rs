@@ -22,7 +22,7 @@ pub fn run() -> Result<(), String> {
             return Err("data bigger than expected value".to_string());
         }
     };
-    let request = parse_request(&data[..pos])?;
+    let mut request = parse_request(&data[..pos])?;
     let content_length = find_header(&request.headers, "Content-Length");
     let length: usize = match content_length {
         Some(value) => value.parse::<usize>().map_err(|e| e.to_string())?,
@@ -31,6 +31,17 @@ pub fn run() -> Result<(), String> {
     if length > 1_000_000 {
         return Err("size too big".to_string());
     }
+
+    let body_start = pos + 4;
+    let needed = body_start + length;
+    while data.len() < needed {
+        let n = stream.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            return Err("body is truncated".to_string());
+        }
+        data.extend_from_slice(&buf[..n]);
+    }
+    request.body = data[body_start..needed].to_vec();
     println!("{request:?}");
     println!("length: {length}");
     Ok(())
