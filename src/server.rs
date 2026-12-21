@@ -1,11 +1,21 @@
-use crate::parser::{find_header, find_header_end, parse_request};
+use crate::parser::{Request, find_header, find_header_end, parse_request};
 use std::io::{Read, Write};
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 
-pub fn run() -> Result<(), String> {
-    let listener = TcpListener::bind("127.0.0.1:3000").map_err(|e| e.to_string())?;
-    let (mut stream, sock_addr) = listener.accept().map_err(|e| e.to_string())?;
-    println!("new client: {sock_addr:?}");
+fn write_response(stream: &mut TcpStream, status_line: &str, body: &str) -> Result<(), String> {
+    let response = format!(
+        "HTTP/1.1 {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        status_line,
+        body.len(),
+        body,
+    );
+    stream
+        .write_all(response.as_bytes())
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn handle(stream: &mut TcpStream) -> Result<Request, String> {
     let mut buf = [0u8; 1024];
     let mut data: Vec<u8> = Vec::new();
     let pos = loop {
@@ -42,19 +52,21 @@ pub fn run() -> Result<(), String> {
         data.extend_from_slice(&buf[..n]);
     }
     request.body = data[body_start..needed].to_vec();
-    println!("{request:?}");
-    println!("length: {length}");
+    Ok(request)
+}
 
-    let body = "hello";
-    let response = format!(
-        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-        body.len(),
-        body,
-    );
-    stream
-        .write_all(response.as_bytes())
-        .map_err(|e| e.to_string())?;
-    println!("{response:?}");
+pub fn run() -> Result<(), String> {
+    let listener = TcpListener::bind("127.0.0.1:3000").map_err(|e| e.to_string())?;
+    let (mut stream, sock_addr) = listener.accept().map_err(|e| e.to_string())?;
+    println!("new client: {sock_addr:?}");
+
+    match handle(&mut stream) {
+        Ok(request) => {
+            println!("{request:?}");
+            write_response(&mut stream, "200 OK", "hello")?;
+        }
+        Err(e) => println!("err: {e}"),
+    }
 
     Ok(())
 }
