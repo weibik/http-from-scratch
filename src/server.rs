@@ -1,5 +1,5 @@
 use crate::parser::{find_header, find_header_end, parse_request};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::net::TcpListener;
 
 pub fn run() -> Result<(), String> {
@@ -44,5 +44,17 @@ pub fn run() -> Result<(), String> {
     request.body = data[body_start..needed].to_vec();
     println!("{request:?}");
     println!("length: {length}");
+
+    let body = "hello";
+    let response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(),
+        body,
+    );
+    stream
+        .write_all(response.as_bytes())
+        .map_err(|e| e.to_string())?;
+    println!("{response:?}");
+
     Ok(())
 }
