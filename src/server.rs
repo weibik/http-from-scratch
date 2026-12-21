@@ -65,7 +65,10 @@ pub fn run() -> Result<(), String> {
             println!("{request:?}");
             write_response(&mut stream, "200 OK", "hello")?;
         }
-        Err(e) => println!("err: {e}"),
+        Err(e) => {
+            println!("err: {e}");
+            write_response(&mut stream, "400 Bad Request", &e)?;
+        }
     }
 
     Ok(())
