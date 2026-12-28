@@ -55,19 +55,29 @@ fn handle(stream: &mut TcpStream) -> Result<Request, String> {
     Ok(request)
 }
 
-pub fn run() -> Result<(), String> {
-    let listener = TcpListener::bind("127.0.0.1:3000").map_err(|e| e.to_string())?;
-    let (mut stream, sock_addr) = listener.accept().map_err(|e| e.to_string())?;
-    println!("new client: {sock_addr:?}");
-
-    match handle(&mut stream) {
+fn serve(stream: &mut TcpStream) {
+    match handle(stream) {
         Ok(request) => {
             println!("{request:?}");
-            write_response(&mut stream, "200 OK", "hello")?;
+            if let Err(write_err) = write_response(stream, "200 OK", "hello") {
+                println!("write err: {write_err}");
+            }
         }
         Err(e) => {
             println!("err: {e}");
-            write_response(&mut stream, "400 Bad Request", &e)?;
+            if let Err(write_err) = write_response(stream, "400 Bad Request", &e) {
+                println!("write err: {write_err}");
+            }
+        }
+    }
+}
+
+pub fn run() -> Result<(), String> {
+    let listener = TcpListener::bind("127.0.0.1:3000").map_err(|e| e.to_string())?;
+
+    for item in listener.incoming() {
+        if let Ok(mut stream) = item {
+            serve(&mut stream);
         }
     }
 
