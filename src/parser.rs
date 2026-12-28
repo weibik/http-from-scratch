@@ -26,6 +26,16 @@ pub fn parse_request_line(line: &str) -> Result<(String, String, String), String
     ))
 }
 
+pub fn reason_phrase(status: u16) -> &'static str {
+    match status {
+        200 => "OK",
+        400 => "Bad Request",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        _ => "Unknown",
+    }
+}
+
 pub fn parse_request(data: &[u8]) -> Result<Request, String> {
     let text = std::str::from_utf8(data).map_err(|e| e.to_string())?;
     let (request_line, header_text) = text.split_once("\r\n").ok_or("invalid text".to_string())?;
@@ -450,5 +460,12 @@ mod tests {
     #[test]
     fn parse_request_bad_request_line() {
         assert!(parse_request(b"GET /\r\nHost: a").is_err());
+    }
+
+    #[test]
+    fn gives_reason_phrase() {
+        assert_eq!(reason_phrase(200), "OK");
+        assert_eq!(reason_phrase(404), "Not Found");
+        assert_eq!(reason_phrase(999), "Unknown");
     }
 }
