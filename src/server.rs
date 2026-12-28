@@ -1,16 +1,21 @@
-use crate::parser::{Request, find_header, find_header_end, parse_request};
+use crate::parser::{
+    Request, Response, find_header, find_header_end, parse_request, reason_phrase,
+};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 
-fn write_response(stream: &mut TcpStream, status_line: &str, body: &str) -> Result<(), String> {
-    let response = format!(
-        "HTTP/1.1 {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-        status_line,
-        body.len(),
-        body,
+fn write_response(stream: &mut TcpStream, response: &Response) -> Result<(), String> {
+    let head = format!(
+        "HTTP/1.1 {} {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        response.status,
+        reason_phrase(response.status),
+        response.body.len(),
     );
     stream
-        .write_all(response.as_bytes())
+        .write_all(head.as_bytes())
+        .map_err(|e| e.to_string())?;
+    stream
+        .write_all(&response.body)
         .map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -59,13 +64,23 @@ fn serve(stream: &mut TcpStream) {
     match handle(stream) {
         Ok(request) => {
             println!("{request:?}");
-            if let Err(write_err) = write_response(stream, "200 OK", "hello") {
+            let response = Response {
+                status: 200,
+                headers: Vec::new(),
+                body: "hello".as_bytes().to_vec(),
+            };
+            if let Err(write_err) = write_response(stream, &response) {
                 println!("write err: {write_err}");
             }
         }
         Err(e) => {
             println!("err: {e}");
-            if let Err(write_err) = write_response(stream, "400 Bad Request", &e) {
+            let response = Response {
+                status: 400,
+                headers: Vec::new(),
+                body: e.as_bytes().to_vec(),
+            };
+            if let Err(write_err) = write_response(stream, &response) {
                 println!("write err: {write_err}");
             }
         }
