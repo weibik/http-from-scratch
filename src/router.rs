@@ -40,6 +40,31 @@ pub fn route(request: &Request) -> Response {
     }
 }
 
+pub struct Route {
+    method: String,
+    path: String,
+    handler: Handler,
+}
+
+pub struct Router {
+    routes: Vec<Route>,
+}
+
+impl Router {
+    pub fn new() -> Self {
+        Router { routes: vec![] }
+    }
+
+    pub fn add_route(&mut self, method: &str, path: &str, handler: Handler) {
+        let route = Route {
+            method: method.to_string(),
+            path: path.to_string(),
+            handler,
+        };
+        self.routes.push(route);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
