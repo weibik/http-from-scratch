@@ -17,3 +17,50 @@ fn echo(request: &Request) -> Response {
         body: request.body.to_vec(),
     }
 }
+
+pub fn route(request: &Request) -> Response {
+    match (request.method.as_str(), request.path.as_str()) {
+        ("GET", "/") => home(request),
+        ("POST", "/echo") => echo(request),
+        (_, "/echo") => Response {
+            status: 405,
+            headers: vec![],
+            body: vec![],
+        },
+        (_, "/") => Response {
+            status: 405,
+            headers: vec![],
+            body: vec![],
+        },
+        (_, _) => Response {
+            status: 404,
+            headers: vec![],
+            body: vec![],
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(method: &str, path: &str) -> Request {
+        Request {
+            method: method.to_string(),
+            path: path.to_string(),
+            version: "HTTP/1.1".to_string(),
+            headers: vec![],
+            body: vec![],
+        }
+    }
+
+    #[test]
+    fn wrong_method_gives_405() {
+        assert_eq!(route(&request("PUT", "/")).status, 405);
+    }
+
+    #[test]
+    fn unkown_path_gives_404() {
+        assert_eq!(route(&request("PUT", "/random")).status, 404);
+    }
+}
