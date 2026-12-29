@@ -1,5 +1,6 @@
 mod client;
 mod parser;
+mod router;
 mod server;
 mod url;
 
