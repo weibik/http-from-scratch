@@ -1,3 +1,5 @@
+use std::path;
+
 use crate::parser::{Request, Response};
 
 pub type Handler = fn(&Request) -> Response;
@@ -62,6 +64,26 @@ impl Router {
             handler,
         };
         self.routes.push(route);
+    }
+
+    pub fn handle(&self, request: &Request) -> Response {
+        let mut path_found = false;
+
+        for route in &self.routes {
+            if route.path == request.path {
+                if route.method == request.method {
+                    return (route.handler)(request);
+                }
+                path_found = true;
+            };
+        }
+
+        let status = if path_found { 405 } else { 404 };
+        Response {
+            status,
+            headers: vec![],
+            body: vec![],
+        }
     }
 }
 
