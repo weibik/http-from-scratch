@@ -60,7 +60,7 @@ mod tests {
     }
 
     #[test]
-    fn unkown_path_gives_404() {
+    fn unknown_path_gives_404() {
         assert_eq!(route(&request("PUT", "/random")).status, 404);
     }
 }

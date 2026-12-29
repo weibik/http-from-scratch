@@ -1,6 +1,7 @@
 use crate::parser::{
     Request, Response, find_header, find_header_end, parse_request, reason_phrase,
 };
+use crate::router::route;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 
@@ -64,11 +65,7 @@ fn serve(stream: &mut TcpStream) {
     match handle(stream) {
         Ok(request) => {
             println!("{request:?}");
-            let response = Response {
-                status: 200,
-                headers: Vec::new(),
-                body: "hello".as_bytes().to_vec(),
-            };
+            let response = route(&request);
             if let Err(write_err) = write_response(stream, &response) {
                 println!("write err: {write_err}");
             }
