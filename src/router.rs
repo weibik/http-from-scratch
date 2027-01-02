@@ -1,8 +1,7 @@
-use std::path;
-
 use crate::parser::{Request, Response};
 
 pub type Handler = fn(&Request) -> Response;
+pub type Middleware = Box<dyn Fn(&Request)>;
 
 pub fn home(_request: &Request) -> Response {
     Response {
@@ -28,11 +27,15 @@ pub struct Route {
 
 pub struct Router {
     routes: Vec<Route>,
+    middleware: Vec<Middleware>,
 }
 
 impl Router {
     pub fn new() -> Self {
-        Router { routes: vec![] }
+        Router {
+            routes: vec![],
+            middleware: vec![],
+        }
     }
 
     pub fn add_route(&mut self, method: &str, path: &str, handler: Handler) {
@@ -42,6 +45,10 @@ impl Router {
             handler,
         };
         self.routes.push(route);
+    }
+
+    pub fn add_middleware(&mut self, middleware: Middleware) {
+        self.middleware.push(middleware)
     }
 
     pub fn handle(&self, request: &Request) -> Response {
