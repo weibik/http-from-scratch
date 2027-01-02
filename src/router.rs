@@ -20,28 +20,6 @@ pub fn echo(request: &Request) -> Response {
     }
 }
 
-pub fn route(request: &Request) -> Response {
-    match (request.method.as_str(), request.path.as_str()) {
-        ("GET", "/") => home(request),
-        ("POST", "/echo") => echo(request),
-        (_, "/echo") => Response {
-            status: 405,
-            headers: vec![],
-            body: vec![],
-        },
-        (_, "/") => Response {
-            status: 405,
-            headers: vec![],
-            body: vec![],
-        },
-        (_, _) => Response {
-            status: 404,
-            headers: vec![],
-            body: vec![],
-        },
-    }
-}
-
 pub struct Route {
     method: String,
     path: String,
@@ -91,6 +69,13 @@ impl Router {
 mod tests {
     use super::*;
 
+    fn router() -> Router {
+        let mut router = Router::new();
+        router.add_route("GET", "/", home);
+        router.add_route("POST", "/echo", echo);
+        router
+    }
+
     fn request(method: &str, path: &str) -> Request {
         Request {
             method: method.to_string(),
@@ -103,11 +88,11 @@ mod tests {
 
     #[test]
     fn wrong_method_gives_405() {
-        assert_eq!(route(&request("PUT", "/")).status, 405);
+        assert_eq!(router().handle(&request("PUT", "/")).status, 405);
     }
 
     #[test]
     fn unknown_path_gives_404() {
-        assert_eq!(route(&request("PUT", "/random")).status, 404);
+        assert_eq!(router().handle(&request("PUT", "/random")).status, 404);
     }
 }
