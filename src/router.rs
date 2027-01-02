@@ -4,7 +4,7 @@ use crate::parser::{Request, Response};
 
 pub type Handler = fn(&Request) -> Response;
 
-fn home(_request: &Request) -> Response {
+pub fn home(_request: &Request) -> Response {
     Response {
         status: 200,
         headers: vec![],
@@ -12,7 +12,7 @@ fn home(_request: &Request) -> Response {
     }
 }
 
-fn echo(request: &Request) -> Response {
+pub fn echo(request: &Request) -> Response {
     Response {
         status: 200,
         headers: vec![],

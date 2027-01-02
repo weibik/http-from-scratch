@@ -1,7 +1,7 @@
 use crate::parser::{
     Request, Response, find_header, find_header_end, parse_request, reason_phrase,
 };
-use crate::router::route;
+use crate::router::{Router, echo, home};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 
@@ -21,7 +21,7 @@ fn write_response(stream: &mut TcpStream, response: &Response) -> Result<(), Str
     Ok(())
 }
 
-fn handle(stream: &mut TcpStream) -> Result<Request, String> {
+fn read_request(stream: &mut TcpStream) -> Result<Request, String> {
     let mut buf = [0u8; 1024];
     let mut data: Vec<u8> = Vec::new();
     let pos = loop {
@@ -61,11 +61,11 @@ fn handle(stream: &mut TcpStream) -> Result<Request, String> {
     Ok(request)
 }
 
-fn serve(stream: &mut TcpStream) {
-    match handle(stream) {
+fn serve(stream: &mut TcpStream, router: &Router) {
+    match read_request(stream) {
         Ok(request) => {
             println!("{request:?}");
-            let response = route(&request);
+            let response = router.handle(&request);
             if let Err(write_err) = write_response(stream, &response) {
                 println!("write err: {write_err}");
             }
@@ -86,10 +86,13 @@ fn serve(stream: &mut TcpStream) {
 
 pub fn run() -> Result<(), String> {
     let listener = TcpListener::bind("127.0.0.1:3000").map_err(|e| e.to_string())?;
+    let mut router = Router::new();
+    router.add_route("GET", "/", home);
+    router.add_route("POST", "/echo", echo);
 
     for item in listener.incoming() {
         if let Ok(mut stream) = item {
-            serve(&mut stream);
+            serve(&mut stream, &router);
         }
     }
 
