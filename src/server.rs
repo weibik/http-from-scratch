@@ -89,6 +89,9 @@ pub fn run() -> Result<(), String> {
     let mut router = Router::new();
     router.add_route("GET", "/", home);
     router.add_route("POST", "/echo", echo);
+    router.add_middleware(Box::new(|request: &Request| {
+        println!("LOG {} {}", request.method, request.path)
+    }));
 
     for item in listener.incoming() {
         if let Ok(mut stream) = item {

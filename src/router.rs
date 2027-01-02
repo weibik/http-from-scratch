@@ -54,6 +54,10 @@ impl Router {
     pub fn handle(&self, request: &Request) -> Response {
         let mut path_found = false;
 
+        for item in &self.middleware {
+            item(request);
+        }
+
         for route in &self.routes {
             if route.path == request.path {
                 if route.method == request.method {
